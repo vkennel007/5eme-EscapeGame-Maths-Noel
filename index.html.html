@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escape game de Noël 5ème</title>
+<meta name="claude:search" content="Escape game de Noël pour une classe de 5ème, à jouer en 50 minutes par équipes. Huit salles de l'atelier du Père Noël (nombres relatifs, priorités opératoires, symétrie centrale, fractions et pourcentages, solides, triangles, plus deux défis qui mélangent les notions) donnent chacune un cadeau avec une étiquette et un chiffre ; on range les étiquettes pour ouvrir le cadenas du traîneau. Scène nocturne illustrée avec sapin, atelier et neige, minuteur et indices.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion : jeu de classe festif, enfants de 12 ans, clair et lisible
+   IDEA l'atelier du Père Noël la nuit du 23 décembre, un calendrier de portes à ouvrir
+   PICTURE scène de nuit : atelier, grand sapin avec 6 cadeaux (la progression), traîneau cadenassé
+   COLOUR nuit #0c1d30, neige, rouge Noël, or, vert sapin ; énoncés sur papier crème lisible
+   TYPE Mountains of Christmas pour les titres + Nunito pour le texte
+   LAYOUT titre + minuteur en haut, scène pleine largeur, grille des 6 salles, cadenas final */
+:root{color-scheme:dark;--bg:#0c1d30;--panel:#15314d;--line:#2a4a6b;--snow:#f3f7fa;--paper:#fbf8f1;--ink:#16222e;--red:#e03a3e;--gold:#f5b93a;--pine:#2f8f5b;--muted:#a9bdd0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--snow)}
+body{font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Mountains of Christmas",Georgia,serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit}
+.btn{min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:var(--red);color:#fff;font-weight:800;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.alt{background:var(--pine)}.btn.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px 40px;align-items:end}
+h1{font-size:clamp(36px,5.2vw,56px);color:var(--snow)}
+.story{max-width:62ch;color:#dbe6ef;margin:12px 0 0}
+.ctrl{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.ctrl label{font-size:14px;color:var(--muted)}
+.ctrl input{width:100%;font:16px Nunito,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f2640;color:var(--snow);padding:8px 12px}
+.clock{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#time{font:800 clamp(40px,5vw,54px)/1 Nunito,sans-serif;font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
+#time.late{color:#ff7b7b}
+.stats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.stats b{color:var(--snow)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band" style="padding-bottom:18px">
+  <div class="wrap top">
+    <div>
+      <h1>Le traîneau est cadenassé !</h1>
+      <p class="story">Nuit du 23 décembre. Le lutin Grincheux a fermé le hangar du traîneau avec un cadenas à 8 chiffres. Sans traîneau, pas de tournée ! Chaque salle de l'atelier cache un cadeau qui porte une <b>étiquette</b> (un nombre relatif) et un <b>chiffre</b>. Résolvez les 8 salles, dans l'ordre que vous voulez, puis ouvrez le cadenas.</p>
+    </div>
+    <div class="ctrl">
+      <div><label for="team">Nom de l'équipe</label><input id="team" placeholder="Les Rennes Rapides" maxlength="40" autocomplete="off"></div>
+      <div class="clock"><span id="time">50:00</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn alt" id="go">Démarrer</button><button class="btn ghost" id="reset">Recommencer</button></span></div>
+      <div class="stats"><span>Cadeaux : <b id="stG">0 / 8</b></span><span>Indices : <b id="stH">0</b> (+1 min chacun)</span><span>Erreurs : <b id="stE">0</b></span></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.scene{position:relative;height:clamp(230px,34vw,420px);border-block:1px solid var(--line);overflow:hidden}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.fl{animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(460px)}}
+#sleigh{transition:transform 2.6s cubic-bezier(.5,0,.3,1)}
+#shackle{transition:transform .6s}
+.won #shackle{transform:translateY(-16px)}
+.won #sleigh{transform:translate(520px,-380px) rotate(-12deg)}
+</style>
+<div class="scene" id="scene">
+<svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-label="L'atelier du Père Noël la nuit, le sapin et ses cadeaux, le traîneau cadenassé">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071324"/><stop offset="1" stop-color="#1b3d63"/></linearGradient>
+    <linearGradient id="snowg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfe0ee"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="420" fill="url(#sky)"/>
+  <g id="stars"></g>
+  <circle cx="1050" cy="80" r="38" fill="#fdf3d0"/><circle cx="1066" cy="70" r="34" fill="#0d2240" opacity=".9"/>
+  <path d="M0 300 Q200 230 420 285 T820 270 T1200 260 V420 H0Z" fill="#9db7cf" opacity=".45"/>
+  <!-- atelier -->
+  <g>
+    <rect x="110" y="215" width="270" height="150" fill="#8c2f2a"/>
+    <rect x="245" y="215" width="135" height="150" fill="#6e2421"/>
+    <rect x="300" y="140" width="26" height="60" fill="#5a2b25"/><rect x="295" y="134" width="36" height="10" rx="4" fill="#fff"/>
+    <path d="M90 222 L245 128 L400 222Z" fill="#3b2a2a"/>
+    <path d="M86 224 L245 124 L404 224 L392 232 Q330 210 300 230 Q270 212 245 226 Q215 208 180 230 Q140 212 98 232Z" fill="#fff"/>
+    <circle cx="245" cy="290" r="90" fill="url(#glow)"/>
+    <rect x="135" y="255" width="54" height="46" rx="4" fill="#ffd76a"/><path d="M162 255V301M135 278H189" stroke="#8c2f2a" stroke-width="4"/>
+    <rect x="300" y="255" width="54" height="46" rx="4" fill="#ffd76a"/><path d="M327 255V301M300 278H354" stroke="#6e2421" stroke-width="4"/>
+    <rect x="215" y="292" width="60" height="73" rx="28" fill="#3b2a2a"/><circle cx="262" cy="330" r="4" fill="var(--gold)"/>
+    <rect x="186" y="232" width="118" height="22" rx="5" fill="#f3e3c3"/>
+    <text x="245" y="248" text-anchor="middle" font-family="Mountains of Christmas, serif" font-weight="700" font-size="17" fill="#6e2421">Atelier</text>
+  </g>
+  <!-- sapin -->
+  <g>
+    <rect x="606" y="330" width="28" height="36" fill="#5b3a22"/>
+    <path d="M620 70 L700 190 H540Z" fill="#2f8f5b"/><path d="M620 70 L700 190 H620Z" fill="#23744a"/>
+    <path d="M620 130 L730 270 H510Z" fill="#2f8f5b"/><path d="M620 130 L730 270 H620Z" fill="#23744a"/>
+    <path d="M620 200 L765 345 H475Z" fill="#2f8f5b"/><path d="M620 200 L765 345 H620Z" fill="#23744a"/>
+    <path d="M560 180 Q620 205 690 178 M540 258 Q620 290 715 256 M505 332 Q620 365 745 330" fill="none" stroke="var(--gold)" stroke-width="3"/>
+    <g id="lights"></g>
+    <path d="M620 42 l9 19 21 3 -15 14 4 21 -19 -10 -19 10 4 -21 -15 -14 21 -3z" fill="var(--gold)"/>
+  </g>
+  <path d="M0 360 Q300 335 600 362 T1200 352 V420 H0Z" fill="url(#snowg)"/>
+  <g id="gifts"></g>
+  <!-- traîneau -->
+  <g id="sleigh">
+    <path d="M880 372 H1110 Q1135 372 1135 350" fill="none" stroke="var(--gold)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M905 370 V350 M1060 370 V350" stroke="var(--gold)" stroke-width="6"/>
+    <path d="M880 352 Q870 280 905 268 L940 300 H1050 Q1070 250 1105 255 Q1095 300 1080 352Z" fill="#c8242b"/>
+    <path d="M880 352 Q878 330 895 325 H1078 L1080 352Z" fill="#9d1b21"/>
+    <path d="M940 300 H1050" stroke="var(--gold)" stroke-width="5"/>
+    <path d="M960 260 q-10 -40 25 -48 q30 -6 40 30 Z" fill="#8a5a2b"/>
+    <g transform="translate(985 300)">
+      <path id="shackle" d="M-16 0 V-14 A16 16 0 0 1 16 -14 V0" fill="none" stroke="#cfd8e0" stroke-width="7"/>
+      <rect x="-26" y="-2" width="52" height="42" rx="8" fill="var(--gold)"/><rect x="-26" y="-2" width="52" height="10" rx="5" fill="#ffd979"/>
+      <text id="lockTxt" y="27" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="17" fill="#5b3a00">0/8</text>
+    </g>
+  </g>
+  <g id="flakes"></g>
+</svg>
+</div>
+
+<style>
+.hub h2{font-size:clamp(30px,3.6vw,40px);margin-bottom:6px}
+.hub .lead{color:var(--muted);margin:0 0 20px}
+.rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:1100px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.rooms{grid-template-columns:minmax(0,1fr)}}
+.room{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center;text-align:left;background:var(--panel);color:var(--snow);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;min-height:118px}
+.room:hover{border-color:var(--gold)}.room:focus-visible{outline:3px solid var(--gold)}
+.room svg{width:56px;height:56px}
+.room .df{display:inline-block;margin-left:6px;padding:0 8px;border-radius:20px;background:var(--gold);color:#3b2a00;font-size:12px;font-weight:800}
+.room .n{font-size:14px;color:var(--muted)}
+.room h3{font-size:24px;margin:2px 0 4px}
+.room .st{font-size:14px;font-weight:700;color:var(--gold)}
+.room.ok{background:#173f33;border-color:var(--pine)}
+.room.ok .st{color:#9ee6bb}
+.final{margin-top:18px;background:var(--paper);color:var(--ink);border-radius:18px;padding:clamp(18px,3vw,30px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 32px;align-items:center}
+.final h3{font-size:34px;color:#8c2f2a}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.tag{display:grid;place-items:center;width:78px;height:74px;border-radius:12px;background:#e9e3d6;color:#8b8172;font-weight:800;border:2px dashed #cbbfa9}
+.tag.on{background:#fff;border:2px solid var(--red);color:var(--ink)}
+.tag small{font-size:13px;font-weight:700;color:#8c2f2a}
+.code{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.code input{font:800 28px Nunito,sans-serif;letter-spacing:.15em;width:12.5ch;min-height:56px;text-align:center;border:2px solid #c9bfae;border-radius:12px;padding:6px;background:#fff;color:var(--ink)}
+#finMsg{font-weight:700;margin-top:10px;min-height:1.5em}
+@media(max-width:760px){.final{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band hub">
+  <div class="wrap">
+    <h2>Les huit salles de l'atelier</h2>
+    <p class="lead">Cliquez sur une salle pour l'ouvrir. Une salle est réussie quand toutes ses réponses sont justes. Les salles 7 et 8 sont des défis qui mélangent les notions.</p>
+    <div class="rooms" id="rooms"></div>
+    <section class="final" id="final">
+      <div>
+        <h3>Le cadenas du traîneau</h3>
+        <p style="margin:8px 0 0">Rangez les <b>étiquettes</b> des huit cadeaux dans l'<b>ordre croissant</b>. Lus dans cet ordre, leurs <b>chiffres</b> forment le code du cadenas.</p>
+        <div class="tags" id="tags"></div>
+      </div>
+      <div>
+        <div class="code"><label for="codeIn" style="font-weight:800">Code :</label><input id="codeIn" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Code à 8 chiffres"><button class="btn" id="open">Ouvrir</button></div>
+        <div id="finMsg"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<style>
+.teach{border-top:1px solid var(--line)}
+.teach details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.teach summary{cursor:pointer;font-weight:800;min-height:32px}
+.teach ul{padding-left:1.2em;margin:8px 0}
+.teach .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.teach input{font:16px Nunito,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0f2640;color:var(--snow);padding:8px 12px;width:12ch}
+#sol{margin-top:12px}#sol h4{margin:12px 0 2px;color:var(--gold)}
+</style>
+<footer class="band teach">
+  <div class="wrap">
+    <details>
+      <summary>Espace enseignant : déroulé et corrigé</summary>
+      <ul>
+        <li>Équipes de 3 ou 4, un écran par équipe, brouillon, crayon et règle.</li>
+        <li>Déroulé conseillé : 3 min de lancement, 40 min de jeu (environ 5 min par salle ; les salles 7 et 8 sont des défis pour les équipes rapides), 7 min de mise en commun.</li>
+        <li>Chaque indice ajoute 1 minute au temps de l'équipe. Les réponses fausses sont signalées question par question.</li>
+        <li>Notions : nombres relatifs (ordre, opposé, repérage), priorités opératoires, symétrie centrale, fractions (simplification, fraction d'une quantité, pourcentages), solides (prisme droit, cylindre), triangles (somme des angles, inégalité triangulaire). Salle 7 : coordonnées, symétrie centrale dans un repère, entiers entre deux relatifs, fraction et pourcentage d'un trajet. Salle 8 : patrons, faces et arêtes des prismes.</li>
+      </ul>
+      <div class="row"><label for="pcode">Code enseignant</label><input id="pcode" type="password" autocomplete="off"><button class="btn alt" id="pgo">Afficher le corrigé</button></div>
+      <div id="sol"></div>
+    </details>
+  </div>
+</footer>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(4,12,22,.78);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:10}
+.ov.show{display:flex}
+.paper{width:min(820px,100%);background:var(--paper);color:var(--ink);border-radius:18px;padding:clamp(18px,3vw,32px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.ph{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;margin-bottom:8px}
+.ph svg{width:72px;height:72px}
+.ph h3{font-size:clamp(28px,4vw,38px);color:#8c2f2a}
+.ph .n{font-size:14px;color:#6a7480}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:#ece5d6;color:var(--ink);font-size:24px;cursor:pointer}
+.intro{margin:6px 0 14px}
+.figs{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:10px 0 16px}
+.figs svg{max-width:100%;height:auto;background:#fff;border:1px solid #e2dccd;border-radius:10px}
+.figs figure{margin:0;text-align:center;font-weight:800}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;gap:10px 14px;align-items:center;padding:12px 0;border-top:1px solid #e6dfd0}
+.q .qa{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.q input[type=text],.q select{font:16px Nunito,sans-serif;min-height:44px;border:2px solid #cfc6b4;border-radius:10px;padding:6px 10px;background:#fff;color:var(--ink)}
+.q input[type=text]{width:9ch}.q input.w{width:15ch}
+.q select{max-width:100%}
+.q .rad{display:flex;gap:6px;flex-wrap:wrap}
+.q .rad label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid #cfc6b4;border-radius:10px;background:#fff;cursor:pointer;font-weight:800}
+.q .rad input{width:18px;height:18px;accent-color:var(--red)}
+.frac{display:inline-grid;gap:4px;justify-items:center}.frac i{display:block;width:100%;height:2px;background:var(--ink)}
+.frac input{width:6ch!important;text-align:center}
+.mk{font-size:22px;font-weight:800;text-align:center}
+.mk.y{color:#1f8a4c}.mk.n{color:var(--red)}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.fb{margin-top:12px;padding:12px 14px;border-radius:12px;display:none}
+.fb.show{display:block}.fb.bad{background:#fde4e1;color:#7a1c1a}.fb.hint{background:#fff3cf;color:#5b4300}
+.reward{margin-top:14px;padding:16px;border-radius:14px;background:#e3f4ea;color:#14412a;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.reward b{font-size:22px}
+table.calc{border-collapse:collapse;margin:4px 0}.calc td{padding:4px 10px;border-bottom:1px solid #e6dfd0}
+.temps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.temps div{background:#fff;border:1px solid #e2dccd;border-radius:10px;padding:8px;text-align:center}
+.temps b{display:block;font-size:24px;color:#8c2f2a}.temps span{font-size:14px;color:#55606b}
+@media(max-width:560px){.q{grid-template-columns:minmax(0,1fr) 28px}.q .qa{grid-column:1;justify-content:flex-start}.q .mk{grid-row:1/3;grid-column:2}.ph{grid-template-columns:52px minmax(0,1fr) auto}.ph svg{width:52px;height:52px}}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="paper" id="paper"></div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const norm=s=>String(s).trim().toUpperCase().replace(/\s+/g,'').replace(/,/g,'.').replace(/°/g,'').replace(/[−–]/g,'-').replace(/^\+/,'').replace(/\.0+$/,'');
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.codePointAt(0))>>>0;return h};
+const ok=(q,v)=>q.h.includes(hash(norm(v)));
+const fmt=n=>(n>0?'+':'')+String(n).replace('.',',').replace('-','−');
+
+/* ---------- illustrations ---------- */
+const ICON={
+thermo:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#dce9f5"/><rect x="26" y="8" width="12" height="38" rx="6" fill="#fff" stroke="#16222e" stroke-width="2"/><rect x="29.5" y="24" width="5" height="24" fill="#e03a3e"/><circle cx="32" cy="48" r="9" fill="#e03a3e" stroke="#16222e" stroke-width="2"/><path d="M42 16h6M42 24h4M42 32h6" stroke="#16222e" stroke-width="2"/></svg>`,
+gear:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#fbe7b8"/><g fill="#8c5a1e" transform="translate(32 32)">${[0,45,90,135,180,225,270,315].map(a=>`<rect x="-4" y="-22" width="8" height="10" rx="2" transform="rotate(${a})"/>`).join('')}<circle r="15"/><circle r="6" fill="#fbe7b8"/></g></svg>`,
+sock:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#f9d9d6"/><path d="M24 18h16v20l8 6a7 7 0 0 1-6 12l-16-9a6 6 0 0 1-2-5z" fill="#e03a3e"/><rect x="21" y="10" width="22" height="10" rx="4" fill="#fff" stroke="#e2dccd"/><path d="M27 30h10M27 36h10" stroke="#fff" stroke-width="3"/></svg>`,
+cookie:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#f3e3c3"/><path d="M32 8l6 14 15 1-11 10 4 15-14-8-14 8 4-15-11-10 15-1z" fill="#c78a45" stroke="#8a5a2b" stroke-width="2"/><circle cx="32" cy="30" r="3" fill="#fff"/><circle cx="26" cy="37" r="2.5" fill="#e03a3e"/><circle cx="38" cy="37" r="2.5" fill="#2f8f5b"/></svg>`,
+box:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#d8efe2"/><path d="M14 28l18-8 18 8-18 8z" fill="#3f7fc8"/><path d="M14 28v18l18 8V36z" fill="#2f66a8"/><path d="M50 28v18l-18 8V36z" fill="#24548c"/><path d="M23 24l18 8v20M41 24L23 32" stroke="#f5b93a" stroke-width="3" fill="none"/><path d="M32 20c-6-8-12-4-8 0m8 0c6-8 12-4 8 0" stroke="#f5b93a" stroke-width="3" fill="none"/></svg>`,
+sleigh:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#ffe2c8"/><path d="M10 46H50Q56 46 56 40" fill="none" stroke="#f5b93a" stroke-width="3" stroke-linecap="round"/><path d="M14 44Q10 26 18 24L24 32H42Q46 20 54 22Q50 34 48 44Z" fill="#c8242b"/><path d="M20 12l2 5 5 .5-4 3.5 1 5-4-2.5-4 2.5 1-5-4-3.5 5-.5z" fill="#f5b93a"/><path d="M30 14h16" stroke="#16222e" stroke-width="2" stroke-dasharray="3 3"/></svg>`,
+net:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#e4dcf3"/><g stroke="#16222e" stroke-width="1.5" fill="#7b4fb0"><rect x="26" y="8" width="12" height="12"/><rect x="14" y="20" width="12" height="12" fill="#a17fd0"/><rect x="26" y="20" width="12" height="12"/><rect x="38" y="20" width="12" height="12" fill="#a17fd0"/><rect x="26" y="32" width="12" height="12" fill="#a17fd0"/><rect x="26" y="44" width="12" height="12"/></g></svg>`,
+roof:`<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#dce9f5"/><path d="M8 34L32 12l24 22z" fill="#8c2f2a"/><path d="M6 35L32 11l26 24-4 3-22-20-22 20z" fill="#fff" stroke="#c9d6e2"/><rect x="16" y="35" width="32" height="18" fill="#c8242b"/><rect x="28" y="41" width="9" height="12" fill="#3b2a2a"/><text x="32" y="30" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">180°</text></svg>`
+};
+
+function grid(cols,rows,c,pad,inner,extra=''){
+  let L='';for(let i=0;i<=cols;i++)L+=`<line x1="${pad+i*c}" y1="${pad}" x2="${pad+i*c}" y2="${pad+rows*c}"/>`;
+  for(let j=0;j<=rows;j++)L+=`<line x1="${pad}" y1="${pad+j*c}" x2="${pad+cols*c}" y2="${pad+j*c}"/>`;
+  return `<svg viewBox="0 0 ${cols*c+2*pad} ${rows*c+2*pad}" width="${cols*c+2*pad}" ${extra}><g stroke="#d5dde5" stroke-width="1">${L}</g>${inner}</svg>`;
+}
+function planFig(pts=[['K',3,2],['L',-2,3],['M',-3,2],['P',-3,-2],['T',2,-3]]){
+  const c=26,p=16,X=x=>p+(x+5)*c,Y=y=>p+(5-y)*c;
+  let s=`<g stroke="#16222e" stroke-width="2"><line x1="${X(-5)}" y1="${Y(0)}" x2="${X(5)}" y2="${Y(0)}"/><line x1="${X(0)}" y1="${Y(-5)}" x2="${X(0)}" y2="${Y(5)}"/></g>`;
+  s+=`<g font-size="13" fill="#16222e" font-weight="700"><text x="${X(0)-12}" y="${Y(0)+16}">0</text><text x="${X(1)-4}" y="${Y(0)+16}">1</text><text x="${X(0)-14}" y="${Y(1)+5}">1</text></g>`;
+  s+=pts.map(([n,x,y])=>`<path d="M${X(x)} ${Y(y)-9}l2.6 6 6.4.6-4.9 4.2 1.5 6.3-5.6-3.4-5.6 3.4 1.5-6.3-4.9-4.2 6.4-.6z" fill="#f5b93a" stroke="#8a5a00"/><text x="${X(x)+9}" y="${Y(y)-6}" font-weight="800" font-size="16" fill="#8c2f2a" paint-order="stroke" stroke="#fff" stroke-width="4">${n}</text>`).join('');
+  return grid(10,10,c,p,s,'aria-label="Repère avec cinq étoiles K, L, M, P, T"');
+}
+const SOCK=[[1,1],[3,1],[3,4],[5,4],[5,6],[1,6]];
+function symPanel(f){
+  const c=21,p=8,P=q=>q.map(([x,y])=>`${p+x*c},${p+y*c}`).join(' ');
+  const O=[6,4],ox=p+O[0]*c,oy=p+O[1]*c;
+  return grid(12,8,c,p,`<polygon points="${P(SOCK)}" fill="#e03a3e" stroke="#16222e" stroke-width="1.5"/><rect x="${p+1*c}" y="${p+1*c}" width="${2*c}" height="${c*0.8}" fill="#fff" stroke="#16222e" stroke-width="1.5"/><polygon points="${P(SOCK.map(f))}" fill="#2f8f5b" fill-opacity=".8" stroke="#16222e" stroke-width="1.5"/><path d="M${ox-5} ${oy-5}l10 10M${ox+5} ${oy-5}l-10 10" stroke="#16222e" stroke-width="2.5"/><text x="${ox+6}" y="${oy-7}" font-weight="800" font-size="15">O</text>`);
+}
+function pointFig(){
+  const c=26,p=12,X=x=>p+x*c;
+  const pts=[['M',2,2,'#e03a3e'],['P',8,2,'#2f66a8'],['Q',8,6,'#2f66a8'],['R',2,6,'#2f66a8'],['S',7,5,'#2f66a8']];
+  let s=pts.map(([n,x,y,col])=>`<circle cx="${X(x)}" cy="${X(y)}" r="5" fill="${col}"/><text x="${X(x)+7}" y="${X(y)-7}" font-weight="800" font-size="16" fill="${col}">${n}</text>`).join('');
+  s+=`<path d="M${X(5)-5} ${X(4)-5}l10 10M${X(5)+5} ${X(4)-5}l-10 10" stroke="#16222e" stroke-width="2.5"/><text x="${X(5)+6}" y="${X(4)-7}" font-weight="800" font-size="16">O</text>`;
+  return grid(10,8,c,p,s);
+}
+const SOLIDS=`<svg viewBox="0 0 660 205" width="660" aria-label="Quatre paquets cadeaux numérotés de 1 à 4">
+<g stroke="#16222e" stroke-width="2" stroke-linejoin="round">
+ <path d="M120 170L160 140L110 60L70 90Z" fill="#a91e24"/><path d="M20 170L120 170L70 90Z" fill="#e03a3e"/>
+ <path d="M20 170L60 140L160 140M60 140L110 60" fill="none" stroke-dasharray="5 4"/>
+ <path d="M70 90L110 60" /><path d="M45 130L95 130" stroke="#f5b93a" stroke-width="4"/>
+ <path d="M200 80V170A40 12 0 0 0 280 170V80Z" fill="#2f8f5b"/><ellipse cx="240" cy="80" rx="40" ry="12" fill="#5fb487"/>
+ <path d="M200 170A40 12 0 0 1 280 170" fill="none" stroke-dasharray="5 4"/>
+ <path d="M240 92V182" stroke="#f5b93a" stroke-width="5"/>
+ <path d="M350 110H410V170H350Z" fill="#3f7fc8"/><path d="M350 110L380 88H440L410 110Z" fill="#6ea2dd"/><path d="M410 110L440 88V148L410 170Z" fill="#24548c"/>
+ <path d="M350 170L380 148H440M380 148V88" fill="none" stroke-dasharray="5 4"/>
+ <path d="M380 110V170M350 140H410" stroke="#f5b93a" stroke-width="4"/>
+ <path d="M480 130H600V170H480Z" fill="#7b4fb0"/><path d="M480 130L510 108H630L600 130Z" fill="#a17fd0"/><path d="M600 130L630 108V148L600 170Z" fill="#5a3787"/>
+ <path d="M480 170L510 148H630M510 148V108" fill="none" stroke-dasharray="5 4"/>
+ <path d="M540 130V170" stroke="#f5b93a" stroke-width="4"/>
+</g>
+<g fill="#f5b93a" stroke="#8a5a00" stroke-width="1.5"><ellipse cx="386" cy="92" rx="10" ry="6"/><ellipse cx="404" cy="92" rx="10" ry="6"/><ellipse cx="546" cy="112" rx="10" ry="6"/><ellipse cx="564" cy="112" rx="10" ry="6"/></g>
+<g font-weight="800" font-size="20" text-anchor="middle" fill="#8c2f2a"><text x="90" y="198">1</text><text x="240" y="204">2</text><text x="395" y="198">3</text><text x="555" y="198">4</text></g></svg>`;
+const NETS=[['A',`<svg viewBox="0 0 200 160" width="200"><g stroke="#16222e" stroke-width="2"><rect x="40" y="50" width="120" height="60" fill="#5fb487"/><circle cx="100" cy="31" r="19" fill="#2f8f5b"/><circle cx="100" cy="129" r="19" fill="#2f8f5b"/></g></svg>`],
+['B',`<svg viewBox="0 0 160 152" width="160"><g stroke="#16222e" stroke-width="2"><rect x="20" y="40" width="40" height="70" fill="#f08a8c"/><rect x="60" y="40" width="40" height="70" fill="#e03a3e"/><rect x="100" y="40" width="40" height="70" fill="#f08a8c"/><path d="M60 40H100L80 5.4Z" fill="#a91e24"/><path d="M60 110H100L80 144.6Z" fill="#a91e24"/></g></svg>`],
+['C',`<svg viewBox="0 0 150 112" width="150"><g stroke="#16222e" stroke-width="2" fill="#6ea2dd">${[0,1,2].map(i=>[0,1].map(j=>`<rect x="${20+i*36}" y="${20+j*36}" width="36" height="36"/>`).join('')).join('')}</g></svg>`]];
+const ROOF=`<svg viewBox="0 0 300 262" width="300" aria-label="Triangle ABC avec un angle de 50 degrés en A et 65 degrés en B">
+<path d="M30 240L250 240L171.4 71.5Z" fill="#c8242b" stroke="#16222e" stroke-width="2"/>
+<path d="M24 243L171.4 64L256 243" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+<path d="M30 240L250 240L171.4 71.5Z" fill="none" stroke="#16222e" stroke-width="2"/>
+<g fill="none" stroke="#f5b93a" stroke-width="3"><path d="M75 240A45 45 0 0 0 58.9 205.5"/><path d="M215 240A35 35 0 0 1 235.2 208.3"/></g>
+<g font-weight="800" font-size="17" fill="#fff"><text x="82" y="229">50°</text><text x="174" y="229">65°</text><text x="163" y="112">?</text></g>
+<g font-weight="800" font-size="17" fill="#16222e"><text x="12" y="256">A</text><text x="254" y="256">B</text><text x="164" y="60">C</text></g></svg>`;
+
+/* ---------- salles : réponses ---------- */
+const SOLID_OPTS=[['','choisir…'],['prismetri','prisme droit à base triangulaire'],['cyl','cylindre'],['cube','cube'],['pave','pavé droit']];
+const ROOMS=[
+{icon:'thermo',theme:'Nombres relatifs',title:'Le thermomètre du Pôle Nord',tag:3,digit:4,
+ intro:`Grincheux a mélangé les relevés de température des ateliers. Chaque relevé porte une lettre.`,
+ fig:()=>`<div class="temps">${[['E',3],['R',-15],['S',8],['N',0],['E',-7],['N',-2]].map(([l,t])=>`<div><b>${fmt(t)} °C</b><span>lettre ${l}</span></div>`).join('')}</div><div class="figs">${planFig()}</div>`,
+ hint:`Plus un nombre négatif est loin de zéro, plus il est petit. Pour un point (x ; y), on lit d'abord l'abscisse sur l'axe horizontal, puis l'ordonnée sur l'axe vertical.`,
+ qs:[{t:`Rangez les températures dans l'ordre croissant. Quel mot forment les lettres ?`,type:'text',w:1,h:[3425877424]},
+     {t:`Quel est l'opposé de la température la plus froide ?`,type:'text',h:[5861579]},
+     {t:`Dans le repère, quelle étoile a pour coordonnées (−3 ; 2) ?`,type:'radio',opts:['K','L','M','P','T'],h:[177650]}]},
+{icon:'gear',theme:'Priorités opératoires',title:'La machine à jouets déréglée',tag:-8,digit:7,
+ intro:`La machine fabrique autant de jouets que le résultat de chaque calcul. Grincheux l'a programmée… sans respecter les priorités !`,
+ fig:()=>`<table class="calc"><tr><td>3 + 4 × 5</td><td>Grincheux a trouvé <b>35</b></td></tr><tr><td>(12 − 4) × 2 + 6</td><td>Grincheux a trouvé <b>64</b></td></tr><tr><td>40 − 18 ÷ 3 × 2</td><td>Grincheux a trouvé <b>3</b></td></tr></table>`,
+ hint:`D'abord les calculs entre parenthèses. Ensuite les × et ÷, de gauche à droite. Enfin les + et −, de gauche à droite.`,
+ qs:[{t:`3 + 4 × 5 =`,type:'text',h:[5861610]},
+     {t:`(12 − 4) × 2 + 6 =`,type:'text',h:[5861609]},
+     {t:`40 − 18 ÷ 3 × 2 =`,type:'text',h:[5861615]},
+     {t:`Placez des parenthèses pour que <b>6 + 4 × 3 − 1</b> fasse <b>29</b>. Recopiez le calcul (utilisez * ou × pour multiplier).`,type:'expr',base:'6+4*3-1',target:29}]},
+{icon:'sock',theme:'Symétrie centrale',title:'Les chaussettes jumelles',tag:0,digit:2,
+ intro:`Chaque chaussette rouge doit avoir sa jumelle verte, image par la <b>symétrie de centre O</b>. Grincheux a accroché de fausses jumelles.`,
+ fig:()=>`<div class="figs">${[['A',([x,y])=>[x+6,y]],['B',([x,y])=>[12-x,8-y]],['C',([x,y])=>[12-x,y]]].map(([n,f])=>`<figure>${symPanel(f)}<figcaption>Figure ${n}</figcaption></figure>`).join('')}</div><div class="figs">${pointFig()}</div>`,
+ hint:`Dans la symétrie de centre O, O est le milieu du segment qui relie un point à son image : la figure fait un demi-tour autour de O.`,
+ qs:[{t:`Sur quelle figure la chaussette verte est-elle l'image de la rouge par la symétrie de centre O ?`,type:'radio',opts:['A','B','C'],h:[177639]},
+     {t:`Dans le second quadrillage, quel point est le symétrique de M par rapport à O ?`,type:'radio',opts:['P','Q','R','S'],h:[177654]},
+     {t:`Le côté de la chaussette rouge mesure 4 cm. Combien mesure le côté correspondant de son image ?`,type:'text',unit:'cm',h:[177625,193435913]}]},
+{icon:'cookie',theme:'Fractions et pourcentages',title:'Les biscuits de la Mère Noël',tag:-2.5,digit:9,
+ intro:`La Mère Noël prépare les biscuits du réveillon, mais Grincheux a taché sa recette.`,
+ fig:()=>'',
+ hint:`Pour simplifier une fraction, divisez le numérateur et le dénominateur par un même nombre. Prendre 35 % de 200, c'est calculer 35/100 × 200.`,
+ qs:[{t:`Simplifiez au maximum la fraction <b>18/24</b>.`,type:'frac',h:[193434139]},
+     {t:`Sur un plateau de 40 biscuits, les <b>3/8</b> sont au chocolat. Combien de biscuits au chocolat ?`,type:'text',h:[5861579]},
+     {t:`Sur 200 cadeaux, <b>35 %</b> sont des peluches. Combien de peluches ?`,type:'text',h:[5861772]},
+     {t:`15 lutins sur 50 sont en vacances. Quel pourcentage des lutins est en vacances ?`,type:'text',unit:'%',h:[5861640,193434157]}]},
+{icon:'box',theme:'Solides',title:"L'entrepôt des paquets",tag:6,digit:5,
+ intro:`Les paquets sont dessinés en perspective cavalière. Les arêtes cachées sont en pointillés.`,
+ fig:()=>`<div class="figs">${SOLIDS}</div>`,
+ hint:`Un prisme droit a deux bases identiques et parallèles, reliées par des faces rectangulaires. Comptez les sommets d'une base, puis doublez.`,
+ qs:[{t:`Paquet 1 : quel solide ?`,type:'select',opts:SOLID_OPTS,h:[3232116580]},
+     {t:`Paquet 2 : quel solide ?`,type:'select',opts:SOLID_OPTS,h:[193452973]},
+     {t:`Paquet 3 : quel solide ?`,type:'select',opts:SOLID_OPTS,h:[2088976196,2089422257]},
+     {t:`Paquet 4 : quel solide ?`,type:'select',opts:SOLID_OPTS,h:[2089422257]},
+     {t:`Combien le paquet 1 a-t-il de faces ?`,type:'text',h:[177626]},
+     {t:`Combien le paquet 1 a-t-il d'arêtes ?`,type:'text',h:[177630]},
+     {t:`Combien le paquet 1 a-t-il de sommets ?`,type:'text',h:[177627]},
+     {t:`Un prisme droit à base hexagonale (6 côtés) : combien de faces latérales ?`,type:'text',h:[177627]}]},
+{icon:'roof',theme:'Triangles',title:"Le toit de l'atelier",tag:-12,digit:1,
+ intro:`La neige a effacé une mesure sur le plan du toit. Grincheux a aussi coupé des guirlandes pour former des triangles.`,
+ fig:()=>`<div class="figs">${ROOF}</div>`,
+ hint:`La somme des angles d'un triangle vaut 180°. Un triangle est constructible si la plus grande longueur est plus petite que la somme des deux autres.`,
+ qs:[{t:`Quelle est la mesure de l'angle en C ?`,type:'text',unit:'°',h:[5861744]},
+     {t:`Quelle est la nature du triangle ABC ?`,type:'select',opts:[['','choisir…'],['quel','quelconque'],['iso','isocèle'],['equi','équilatéral'],['rect','rectangle']],h:[193459312]},
+     {t:`Avec quelles guirlandes peut-on construire un triangle ? <br>A : 3 m, 4 m, 8 m &nbsp;·&nbsp; B : 5 m, 5 m, 9 m &nbsp;·&nbsp; C : 2 m, 7 m, 4 m`,type:'radio',opts:['A','B','C'],h:[177639]},
+     {t:`Un triangle rectangle a un angle de 35°. Combien mesure son troisième angle ?`,type:'text',unit:'°',h:[5861711]}]},
+{icon:'sleigh',theme:'Relatifs, symétrie, pourcentages',title:'Le plan de vol du traîneau',tag:-5,digit:3,defi:1,
+ intro:`Pour préparer la tournée, il faut tracer le plan de vol dans le repère. Grincheux a effacé une partie des calculs.`,
+ fig:()=>`<div class="figs">${planFig([['A',4,-1],['C',1,1]])}</div>`,
+ hint:`Par la symétrie de centre l'origine, le point (x ; y) devient (−x ; −y). Pour un autre centre C : C est le milieu de [AB], donc on refait depuis C le même déplacement que de A à C. Pour la dernière question, calculez d'abord 1/4 de 120, puis 40 % de 120.`,
+ qs:[{t:`Quelles sont les coordonnées du point de départ A ?`,type:'coord',h:[2088408114]},
+     {t:`Quelles sont les coordonnées du symétrique de A par rapport à l'origine du repère ?`,type:'coord',h:[2088149394]},
+     {t:`Le point B est le symétrique de A par rapport au point C. Quelles sont les coordonnées de B ?`,type:'coord',h:[2088147218]},
+     {t:`Combien de nombres entiers sont strictement compris entre −4 et 3 ?`,type:'text',h:[177627]},
+     {t:`La tournée fait 120 km. Le traîneau parcourt d'abord <b>1/4</b> du trajet, puis <b>40 %</b> du trajet. Combien de kilomètres reste-t-il ?`,type:'text',unit:'km',h:[5861675,2088399331]}]},
+{icon:'net',theme:'Solides et calculs',title:'Les patrons des cadeaux',tag:4.5,digit:8,defi:1,
+ intro:`Les lutins découpent des patrons dans du carton pour fabriquer les boîtes. Grincheux a glissé un patron qui ne marche pas.`,
+ fig:()=>`<div class="figs">${NETS.map(([n,sv])=>`<figure>${sv}<figcaption>Patron ${n}</figcaption></figure>`).join('')}</div>`,
+ hint:`Plié, un patron ne doit pas faire se superposer deux faces. Un prisme droit dont la base a n côtés a n + 2 faces, 2n sommets et 3n arêtes.`,
+ qs:[{t:`Quel solide obtient-on en pliant le patron A ?`,type:'select',opts:SOLID_OPTS,h:[193452973]},
+     {t:`Quel solide obtient-on en pliant le patron B ?`,type:'select',opts:SOLID_OPTS,h:[3232116580]},
+     {t:`Quel patron ne permet pas de fabriquer un solide fermé ?`,type:'radio',opts:['A','B','C'],h:[177640]},
+     {t:`Les lutins fabriquent 3 boîtes en forme de prisme droit à base triangulaire et 2 boîtes cubiques. Combien de faces en tout ?`,type:'text',h:[5861614]},
+     {t:`Combien d'arêtes a un prisme droit dont la base a 8 côtés ?`,type:'text',h:[5861611]}]}
+];
+const FINAL={h:[3106599660]};
+const TEACH={h:[2089365075]};
+const SOL="PGg0PlNhbGxlIDEgwrcgTm9tYnJlcyByZWxhdGlmczwvaDQ+UkVOTkVTIMK3IDE1IMK3IMOpdG9pbGUgTSDigJQgw6l0aXF1ZXR0ZSArMywgY2hpZmZyZSA0CjxoND5TYWxsZSAyIMK3IFByaW9yaXTDqXMgb3DDqXJhdG9pcmVzPC9oND4yMyDCtyAyMiDCtyAyOCDCtyAoNiArIDQpIMOXIDMg4oiSIDEgPSAyOSDigJQgw6l0aXF1ZXR0ZSDiiJI4LCBjaGlmZnJlIDcKPGg0PlNhbGxlIDMgwrcgU3ltw6l0cmllIGNlbnRyYWxlPC9oND5GaWd1cmUgQiAoQSA9IHRyYW5zbGF0aW9uLCBDID0gc3ltw6l0cmllIGF4aWFsZSkgwrcgcG9pbnQgUSDCtyA0IGNtIOKAlCDDqXRpcXVldHRlIDAsIGNoaWZmcmUgMgo8aDQ+U2FsbGUgNCDCtyBGcmFjdGlvbnM8L2g0PjMvNCDCtyAxNSDCtyA3MCDCtyAzMCAlIOKAlCDDqXRpcXVldHRlIOKIkjIsNSwgY2hpZmZyZSA5CjxoND5TYWxsZSA1IMK3IFNvbGlkZXM8L2g0PjEgcHJpc21lIGRyb2l0IMOgIGJhc2UgdHJpYW5ndWxhaXJlIMK3IDIgY3lsaW5kcmUgwrcgMyBjdWJlIChwYXbDqSBkcm9pdCBhY2NlcHTDqSkgwrcgNCBwYXbDqSBkcm9pdCDCtyA1IGZhY2VzLCA5IGFyw6p0ZXMsIDYgc29tbWV0cyDCtyA2IGZhY2VzIGxhdMOpcmFsZXMg4oCUIMOpdGlxdWV0dGUgKzYsIGNoaWZmcmUgNQo8aDQ+U2FsbGUgNiDCtyBUcmlhbmdsZXM8L2g0PjY1wrAgwrcgaXNvY8OobGUgKGVuIEEpIMK3IGd1aXJsYW5kZXMgQiDCtyA1NcKwIOKAlCDDqXRpcXVldHRlIOKIkjEyLCBjaGlmZnJlIDEKPGg0PlNhbGxlIDcgwrcgRMOpZmkgcGxhbiBkZSB2b2w8L2g0PkEoNCA7IOKIkjEpIMK3IHN5bcOpdHJpcXVlIHBhciByYXBwb3J0IMOgIGwnb3JpZ2luZSAo4oiSNCA7IDEpIMK3IEIo4oiSMiA7IDMpIMK3IDYgZW50aWVycyAo4oiSMyDDoCAyKSDCtyAxMjAg4oiSIDMwIOKIkiA0OCA9IDQyIGttIOKAlCDDqXRpcXVldHRlIOKIkjUsIGNoaWZmcmUgMwo8aDQ+U2FsbGUgOCDCtyBEw6lmaSBwYXRyb25zPC9oND5BIGN5bGluZHJlIMK3IEIgcHJpc21lIGRyb2l0IMOgIGJhc2UgdHJpYW5ndWxhaXJlIMK3IEMgKGJsb2MgZGUgMiDDlyAzIGNhcnLDqXMpIMK3IDMgw5cgNSArIDIgw5cgNiA9IDI3IGZhY2VzIMK3IDI0IGFyw6p0ZXMg4oCUIMOpdGlxdWV0dGUgKzQsNSwgY2hpZmZyZSA4CjxoND5DYWRlbmFzPC9oND5PcmRyZSBjcm9pc3NhbnQgOiDiiJIxMiA7IOKIkjggOyDiiJI1IDsg4oiSMiw1IDsgMCA7ICszIDsgKzQsNSA7ICs2IOKGkiBjb2RlIDxiPjE3MzkyNDg1PC9iPg==";
+
+/* ---------- état ---------- */
+const KEY='escape-noel-5e-v1';
+let S={team:'',solved:{},hinted:{},errors:0,acc:0,run:false,t0:0,won:false,final:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const used=()=>S.acc+(S.run?(Date.now()-S.t0)/1000:0)+Object.keys(S.hinted).length*60;
+const mmss=t=>{t=Math.max(0,Math.round(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+
+function tick(){
+  const r=3000-used(),el=$('#time');
+  el.textContent=(r<0?'+':'')+mmss(Math.abs(r));el.classList.toggle('late',r<0);
+  $('#go').textContent=S.run?'Pause':(S.acc>0?'Reprendre':'Démarrer');
+}
+function stats(){
+  const n=Object.keys(S.solved).length;
+  $('#stG').textContent=n+' / 8';$('#stH').textContent=Object.keys(S.hinted).length;$('#stE').textContent=S.errors;
+  $('#lockTxt').textContent=S.won?'OK':n+'/8';
+}
+
+/* ---------- scène ---------- */
+function scene(){
+  let r=7,rnd=()=>(r=r*16807%2147483647)/2147483647,st='',fl='';
+  for(let i=0;i<46;i++)st+=`<circle cx="${(rnd()*1200).toFixed(0)}" cy="${(rnd()*230).toFixed(0)}" r="${(rnd()*1.6+.5).toFixed(1)}" fill="#fff" opacity="${(rnd()*.6+.3).toFixed(2)}"/>`;
+  for(let i=0;i<60;i++)fl+=`<circle class="fl" cx="${(rnd()*1200).toFixed(0)}" cy="${(rnd()*-40).toFixed(0)}" r="${(rnd()*2.4+1).toFixed(1)}" fill="#fff" opacity=".85" style="animation-duration:${(7+rnd()*9).toFixed(1)}s;animation-delay:-${(rnd()*16).toFixed(1)}s"/>`;
+  $('#stars').innerHTML=st;$('#flakes').innerHTML=fl;
+  const L=[[575,175],[650,160],[560,240],[610,255],[690,232],[520,318],[580,330],[660,335],[730,318]];
+  $('#lights').innerHTML=L.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="6" fill="${['#e03a3e','#f5b93a','#7fd3ff'][i%3]}"/>`).join('');
+}
+function gifts(){
+  const C=['#e03a3e','#3f7fc8','#f5b93a','#7b4fb0','#2f8f5b','#e86ea8','#ff8a3d','#4fc1c9'],X=[408,462,514,570,630,686,740,794],W=[48,44,52,46,50,46,48,44],H=[40,52,36,48,42,38,46,34];
+  $('#gifts').innerHTML=ROOMS.map((rm,i)=>{
+    const on=S.solved[i],x=X[i],w=W[i],h=H[i],y=392-h,c=on?C[i]:'#5a7088',rb=on?'#fff6d6':'#7f93a8';
+    return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${c}"/><rect x="${x+w-10}" y="${y}" width="10" height="${h}" fill="#000" opacity=".15"/><rect x="${x+w/2-4}" y="${y}" width="8" height="${h}" fill="${rb}"/><path d="M${x+w/2} ${y}c-10-12-20-4-8 0m8 0c10-12 20-4 8 0" stroke="${rb}" stroke-width="4" fill="none"/>${on?`<rect x="${x+2}" y="${y+h-18}" width="${w/2-7}" height="16" rx="3" fill="#fff"/><text x="${x+2+(w/2-7)/2}" y="${y+h-5}" text-anchor="middle" font-size="12" font-weight="800" fill="#16222e">${rm.digit}</text>`:''}</g>`;
+  }).join('');
+}
+
+/* ---------- salles ---------- */
+function hub(){
+  $('#rooms').innerHTML=ROOMS.map((r,i)=>`<button class="room${S.solved[i]?' ok':''}" data-i="${i}">${ICON[r.icon]}<span><span class="n">Salle ${i+1} · ${r.theme}</span><h3>${r.title}${r.defi?'<span class="df">Défi</span>':''}</h3><span class="st">${S.solved[i]?`Cadeau trouvé : étiquette ${fmt(r.tag)}, chiffre ${r.digit}`:'À explorer'}</span></span></button>`).join('');
+  $('#tags').innerHTML=ROOMS.map((r,i)=>S.solved[i]?`<div class="tag on"><span style="font-size:22px">${fmt(r.tag)}</span><small>chiffre ${r.digit}</small></div>`:`<div class="tag">?</div>`).join('');
+  gifts();stats();
+}
+function field(q,k){
+  const id=`in${k}`;
+  if(q.type==='radio')return `<span class="rad">${q.opts.map(o=>`<label><input type="radio" name="${id}" value="${o}">${o}</label>`).join('')}</span>`;
+  if(q.type==='select')return `<select id="${id}">${q.opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+  if(q.type==='coord')return `<span>(</span><input type="text" id="${id}x" style="width:6ch" autocomplete="off" aria-label="abscisse"><span>;</span><input type="text" id="${id}y" style="width:6ch" autocomplete="off" aria-label="ordonnée"><span>)</span>`;
+  if(q.type==='frac')return `<span class="frac"><input type="text" id="${id}n" inputmode="numeric" autocomplete="off" aria-label="numérateur"><i></i><input type="text" id="${id}d" inputmode="numeric" autocomplete="off" aria-label="dénominateur"></span>`;
+  return `<input type="text" id="${id}" class="${q.w||q.type==='expr'?'w':''}" autocomplete="off" ${q.type==='text'&&!q.w?'inputmode="decimal"':''}>${q.unit?`<span>${q.unit}</span>`:''}`;
+}
+function val(q,k){
+  if(q.type==='radio'){const e=document.querySelector(`input[name="in${k}"]:checked`);return e?e.value:''}
+  if(q.type==='frac')return $(`#in${k}n`).value+'/'+$(`#in${k}d`).value;
+  if(q.type==='coord')return $(`#in${k}x`).value.trim()+';'+$(`#in${k}y`).value.trim();
+  return $(`#in${k}`).value;
+}
+function check(q,v){
+  if(q.type!=='expr')return v!==''&&v!=='/'&&v!==';'&&ok(q,v);
+  const e=v.replace(/\s/g,'').replace(/[×xX]/g,'*').replace(/[−–]/g,'-').replace(/÷|:/g,'/');
+  if(!/^[0-9+\-*/()]+$/.test(e)||e.replace(/[()]/g,'')!==q.base||!/\(/.test(e))return false;
+  try{return Math.abs(Function('"use strict";return ('+e+')')()-q.target)<1e-9}catch(err){return false}
+}
+let cur=-1;
+function openRoom(i){
+  cur=i;const r=ROOMS[i],done=S.solved[i];
+  $('#paper').innerHTML=`<div class="ph">${ICON[r.icon]}<div><div class="n">Salle ${i+1} · ${r.theme}</div><h3>${r.title}</h3></div><button class="x" id="cl" aria-label="Fermer">×</button></div>
+  <p class="intro">${r.intro}</p>${r.fig()}
+  <form id="fm">${r.qs.map((q,k)=>`<div class="q"><label for="in${k}">${q.t}</label><div class="qa">${field(q,k)}</div><span class="mk" id="mk${k}"></span></div>`).join('')}
+  <div class="acts">${done?'':'<button class="btn" type="submit">Valider</button>'}<button class="btn ghost" type="button" id="hb">${S.hinted[i]?'Revoir l’indice':'Indice (+1 min)'}</button><button class="btn ghost" type="button" id="cl2">Retour à l'atelier</button></div></form>
+  <div class="fb" id="fb"></div><div id="rw"></div>`;
+  $('#ov').classList.add('show');document.body.style.overflow='hidden';
+  $('#cl').onclick=$('#cl2').onclick=closeRoom;
+  $('#hb').onclick=()=>{if(!S.hinted[i]){S.hinted[i]=1;save();stats();tick();$('#hb').textContent='Revoir l’indice'}const f=$('#fb');f.className='fb show hint';f.textContent='Indice : '+r.hint};
+  $('#fm').onsubmit=ev=>{ev.preventDefault();submit(i)};
+  if(done)reward(i);
+  $('#paper').querySelector('input,select,button.x')?.focus();
+}
+function submit(i){
+  const r=ROOMS[i];let bad=0;
+  if(!S.run&&!S.won){S.run=true;S.t0=Date.now()}
+  r.qs.forEach((q,k)=>{const good=check(q,val(q,k)),m=$(`#mk${k}`);m.textContent=good?'✓':'✗';m.className='mk '+(good?'y':'n');if(!good)bad++});
+  const f=$('#fb');
+  if(bad){S.errors++;f.className='fb show bad';f.textContent=`Le lutin Grincheux ricane : ${bad} réponse${bad>1?'s':''} à corriger. Les ✗ montrent où chercher.`}
+  else{S.solved[i]=1;f.className='fb';$('#fm .btn[type=submit]')?.remove();reward(i)}
+  save();hub();
+}
+function reward(i){
+  const r=ROOMS[i];
+  $('#rw').innerHTML=`<div class="reward">${ICON.box}<div>Salle réussie ! Le cadeau porte l'étiquette <b>${fmt(r.tag)}</b> et le chiffre <b>${r.digit}</b>.<br>Notez-les : ils serviront pour le cadenas.</div></div>`;
+  $('#rw svg').setAttribute('width','56');
+}
+function closeRoom(){$('#ov').classList.remove('show');document.body.style.overflow='';const b=document.querySelector(`.room[data-i="${cur}"]`);b&&b.focus();cur=-1}
+
+/* ---------- final ---------- */
+function tryOpen(){
+  const m=$('#finMsg'),n=Object.keys(S.solved).length;
+  if(S.won){m.textContent='Le traîneau est déjà parti !';return}
+  if(n<8){m.style.color='#8c2f2a';m.textContent=`Il manque encore ${8-n} cadeau${8-n>1?'x':''} : le cadenas résiste.`;return}
+  if(ok(FINAL,$('#codeIn').value)){
+    S.acc=used()-Object.keys(S.hinted).length*60;S.run=false;S.won=true;S.final=used();save();win();
+  }else{S.errors++;save();stats();m.style.color='#8c2f2a';m.textContent='Mauvais code. Vérifiez l’ordre croissant des étiquettes (attention aux négatifs).'}
+}
+function win(){
+  $('#scene').classList.add('won');
+  const m=$('#finMsg');m.style.color='#1f6b3f';
+  m.innerHTML=`Le cadenas s'ouvre, le traîneau décolle ! Bravo ${S.team?'à l\'équipe « '+S.team.replace(/[&<>"']/g,'')+' » ':''}: mission accomplie en ${mmss(S.final)} (indices compris), avec ${S.errors} erreur${S.errors>1?'s':''}.`;
+  stats();tick();
+}
+
+/* ---------- démarrage ---------- */
+function start(data){
+  try{const L=JSON.parse(localStorage.getItem(KEY)||'null');if(L)S=Object.assign(S,L)}catch(e){}
+  if(data&&data.solved)S=Object.assign(S,data);
+  window.claude?.hot?.snapshot?.(()=>S);
+  scene();hub();tick();
+  $('#team').value=S.team;
+  $('#team').oninput=e=>{S.team=e.target.value;save()};
+  $('#go').onclick=()=>{if(S.won)return;if(S.run){S.acc+=(Date.now()-S.t0)/1000;S.run=false}else{S.run=true;S.t0=Date.now()}save();tick()};
+  let arm=0;
+  $('#reset').onclick=()=>{if(!arm){arm=1;$('#reset').textContent='Confirmer ?';setTimeout(()=>{arm=0;$('#reset').textContent='Recommencer'},3000);return}
+    arm=0;S={team:S.team,solved:{},hinted:{},errors:0,acc:0,run:false,t0:0,won:false,final:0};save();$('#scene').classList.remove('won');$('#finMsg').textContent='';$('#codeIn').value='';$('#reset').textContent='Recommencer';hub();tick()};
+  $('#rooms').onclick=e=>{const b=e.target.closest('.room');if(b)openRoom(+b.dataset.i)};
+  $('#open').onclick=tryOpen;$('#codeIn').onkeydown=e=>{if(e.key==='Enter')tryOpen()};
+  $('#ov').onclick=e=>{if(e.target.id==='ov')closeRoom()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur>=0)closeRoom()});
+  $('#pgo').onclick=()=>{$('#sol').innerHTML=ok(TEACH,$('#pcode').value)?decodeURIComponent(escape(atob(SOL))):'<p>Code incorrect.</p>'};
+  if(S.won)win();
+  setInterval(tick,500);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
